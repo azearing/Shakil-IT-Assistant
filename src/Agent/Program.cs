@@ -13,6 +13,9 @@ Host.CreateDefaultBuilder(args)
 public sealed class MonitorWorker : BackgroundService
 {
     private readonly ILogger<MonitorWorker> _logger;
+    private ulong? _lastIdle;
+    private ulong? _lastKernel;
+    private ulong? _lastUser;
     private readonly string _dataDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
         "ShakilITAssistant");
@@ -47,6 +50,10 @@ public sealed class MonitorWorker : BackgroundService
     private async Task RunDiagnosticsAsync(CancellationToken token)
     {
         var findings = new List<string>();
+        var memory = ReadMemory();
+        var cpu = ReadCpuUsage();
+        if (memory.AvailablePercent < 10)
+            findings.Add($"WARNING: Low available physical memory ({memory.AvailablePercent:F0}% available). No processes were terminated.");
         var driveRoot = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C:\\";
         var drive = new DriveInfo(driveRoot);
         var freeGb = drive.AvailableFreeSpace / 1024d / 1024d / 1024d;
@@ -88,15 +95,81 @@ public sealed class MonitorWorker : BackgroundService
 
         if (findings.Count == 0) findings.Add("OK: No monitored issues found.");
         var report = $"Checked: {DateTimeOffset.Now:O}{Environment.NewLine}" +
+                     $"CPU usage: {(cpu.HasValue ? $"{cpu.Value:F0}%" : "Unavailable")}{Environment.NewLine}" +
+                     $"Physical RAM: {memory.TotalGb:F1} GB total, {memory.AvailableGb:F1} GB available ({memory.AvailablePercent:F0}% free){Environment.NewLine}" +
                      $"System drive: {driveRoot} | Free: {freeGb:F1} GB / {totalGb:F1} GB{Environment.NewLine}" +
                      $"Network interface: {(networkAvailable ? "Available" : "Unavailable")}{Environment.NewLine}" +
                      string.Join(Environment.NewLine, findings.Select(item => "• " + item)) +
                      Environment.NewLine + Environment.NewLine;
 
+        await RotateLogIfNeededAsync(token);
         await File.AppendAllTextAsync(Path.Combine(_dataDirectory, "agent.log"), report, token);
         await File.WriteAllTextAsync(Path.Combine(_dataDirectory, "status.txt"), report, token);
         foreach (var finding in findings) _logger.LogInformation("{Finding}", finding);
     }
+
+
+    private static (double TotalGb, double AvailableGb, double AvailablePercent) ReadMemory()
+    {
+        var status = new MEMORYSTATUSEX();
+        if (!GlobalMemoryStatusEx(status) || status.ullTotalPhys == 0) return (0, 0, 0);
+        var total = status.ullTotalPhys;
+        var available = status.ullAvailPhys;
+        return (total / 1073741824d, available / 1073741824d, available * 100d / total);
+    }
+
+    private double? ReadCpuUsage()
+    {
+        if (!GetSystemTimes(out var idle, out var kernel, out var user)) return null;
+        var idleNow = ToUInt64(idle);
+        var kernelNow = ToUInt64(kernel);
+        var userNow = ToUInt64(user);
+        double? result = null;
+        if (_lastIdle.HasValue && _lastKernel.HasValue && _lastUser.HasValue)
+        {
+            var idleDelta = idleNow - _lastIdle.Value;
+            var totalDelta = (kernelNow - _lastKernel.Value) + (userNow - _lastUser.Value);
+            if (totalDelta > 0) result = Math.Clamp(100d * (totalDelta - idleDelta) / totalDelta, 0, 100);
+        }
+        _lastIdle = idleNow; _lastKernel = kernelNow; _lastUser = userNow;
+        return result;
+    }
+
+    private static ulong ToUInt64(FILETIME value) =>
+        ((ulong)value.dwHighDateTime << 32) | value.dwLowDateTime;
+
+    private async Task RotateLogIfNeededAsync(CancellationToken token)
+    {
+        var path = Path.Combine(_dataDirectory, "agent.log");
+        var oldPath = path + ".1";
+        var info = new FileInfo(path);
+        if (info.Exists && info.Length > 2 * 1024 * 1024)
+        {
+            if (File.Exists(oldPath)) File.Delete(oldPath);
+            File.Move(path, oldPath);
+            await File.WriteAllTextAsync(path, $"[{DateTimeOffset.Now:O}] Log rotated.{Environment.NewLine}", token);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FILETIME { public uint dwLowDateTime; public uint dwHighDateTime; }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private sealed class MEMORYSTATUSEX
+    {
+        public uint dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX));
+        public uint dwMemoryLoad;
+        public ulong ullTotalPhys, ullAvailPhys, ullTotalPageFile, ullAvailPageFile,
+                     ullTotalVirtual, ullAvailVirtual, ullAvailExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GlobalMemoryStatusEx([In, Out] MEMORYSTATUSEX lpBuffer);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetSystemTimes(out FILETIME lpIdleTime, out FILETIME lpKernelTime, out FILETIME lpUserTime);
 
     private static async Task<bool> CanResolveAsync(string host, CancellationToken token)
     {
