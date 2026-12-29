@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Text.Json;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -52,6 +53,11 @@ public sealed class MonitorWorker : BackgroundService
         var findings = new List<string>();
         var memory = ReadMemory();
         var cpu = ReadCpuUsage();
+        var defender = await ReadDefenderStatusAsync(token);
+        if (defender is { RealTimeProtectionEnabled: false })
+            findings.Add("WARNING: Microsoft Defender real-time protection appears disabled. Agent did not change security settings.");
+        if (defender is null)
+            findings.Add("INFO: Defender status could not be read (feature unavailable or access denied).");
         if (memory.AvailablePercent < 10)
             findings.Add($"WARNING: Low available physical memory ({memory.AvailablePercent:F0}% available). No processes were terminated.");
         var driveRoot = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C:\\";
@@ -97,6 +103,7 @@ public sealed class MonitorWorker : BackgroundService
         var report = $"Checked: {DateTimeOffset.Now:O}{Environment.NewLine}" +
                      $"CPU usage: {(cpu.HasValue ? $"{cpu.Value:F0}%" : "Unavailable")}{Environment.NewLine}" +
                      $"Physical RAM: {memory.TotalGb:F1} GB total, {memory.AvailableGb:F1} GB available ({memory.AvailablePercent:F0}% free){Environment.NewLine}" +
+                     $"Microsoft Defender: {(defender is null ? "Status unavailable" : defender.RealTimeProtectionEnabled ? "Real-time protection ON" : "Real-time protection OFF")}{Environment.NewLine}" +
                      $"System drive: {driveRoot} | Free: {freeGb:F1} GB / {totalGb:F1} GB{Environment.NewLine}" +
                      $"Network interface: {(networkAvailable ? "Available" : "Unavailable")}{Environment.NewLine}" +
                      string.Join(Environment.NewLine, findings.Select(item => "• " + item)) +
@@ -170,6 +177,41 @@ public sealed class MonitorWorker : BackgroundService
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetSystemTimes(out FILETIME lpIdleTime, out FILETIME lpKernelTime, out FILETIME lpUserTime);
+
+
+    private sealed record DefenderStatus(bool RealTimeProtectionEnabled);
+
+    private static async Task<DefenderStatus?> ReadDefenderStatusAsync(CancellationToken token)
+    {
+        try
+        {
+            const string script = "$s=Get-MpComputerStatus -ErrorAction Stop; [pscustomobject]@{RealTimeProtectionEnabled=[bool]$s.RealTimeProtectionEnabled} | ConvertTo-Json -Compress";
+            using var process = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    Arguments = "-NoProfile -NonInteractive -Command " + "\"" + script.Replace("\"", "\\\"") + "\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                }
+            };
+            if (!process.Start()) return null;
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(12));
+            var outputTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token);
+            var output = await outputTask;
+            if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(output)) return null;
+            using var json = JsonDocument.Parse(output);
+            if (!json.RootElement.TryGetProperty("RealTimeProtectionEnabled", out var enabled)) return null;
+            return new DefenderStatus(enabled.GetBoolean());
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { return null; }
+        catch { return null; }
+    }
 
     private static async Task<bool> CanResolveAsync(string host, CancellationToken token)
     {
