@@ -1,15 +1,6 @@
 name: Build Shakil IT Assistant (Windows x64 + MSIX)
 on:
   workflow_dispatch:
-    inputs:
-      package_identity_name:
-        description: "Exact Package/Identity Name from Partner Center"
-        required: false
-        type: string
-      publisher:
-        description: "Exact Publisher from Partner Center (CN=...)"
-        required: false
-        type: string
   push:
     branches: [ main, master ]
 permissions:
@@ -26,12 +17,8 @@ jobs:
         run: dotnet publish src/Desktop/ShakilITAssistant.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/Desktop
       - name: Build Agent
         run: dotnet publish src/Agent/ShakilITAssistant.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/Agent
-      - name: Create desktop MSIX package (requires exact Partner Center identity)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_identity_name != '' && inputs.publisher != '' }}
+      - name: Create MSIX package with Partner Center identity
         shell: pwsh
-        env:
-          PACKAGE_IDENTITY_NAME: ${{ inputs.package_identity_name }}
-          PACKAGE_PUBLISHER: ${{ inputs.publisher }}
         run: |
           $ErrorActionPreference = 'Stop'
           $msix = Join-Path $PWD 'msix'
@@ -43,16 +30,15 @@ jobs:
             $g = [System.Drawing.Graphics]::FromImage($bmp)
             $g.Clear([System.Drawing.Color]::FromArgb(20, 45, 80))
             $font = New-Object System.Drawing.Font('Arial', [single]($size * 0.45), [System.Drawing.FontStyle]::Bold)
-            $brush = [System.Drawing.Brushes]::White
-            $g.DrawString('S', $font, $brush, [single]($size * 0.16), [single]($size * 0.12))
+            $g.DrawString('S', $font, [System.Drawing.Brushes]::White, [single]($size * 0.16), [single]($size * 0.12))
             $bmp.Save("$msix/Assets/Logo$size.png", [System.Drawing.Imaging.ImageFormat]::Png)
             $g.Dispose(); $bmp.Dispose(); $font.Dispose()
           }
           $manifest = @"
           <?xml version="1.0" encoding="utf-8"?>
           <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap rescap">
-            <Identity Name="$env:PACKAGE_IDENTITY_NAME" Publisher="$env:PACKAGE_PUBLISHER" Version="0.1.0.0" ProcessorArchitecture="x64" />
-            <Properties><DisplayName>Shakil IT Assistant</DisplayName><PublisherDisplayName>Shakil IT Assistant</PublisherDisplayName><Logo>Assets/Logo150.png</Logo></Properties>
+            <Identity Name="ShakilIT.ShakilITAssistant" Publisher="CN=F45EA69A-E1D0-4E9D-B100-952157C73051" Version="0.1.0.0" ProcessorArchitecture="x64" />
+            <Properties><DisplayName>Shakil IT Assistant</DisplayName><PublisherDisplayName>Shakil IT</PublisherDisplayName><Logo>Assets/Logo150.png</Logo></Properties>
             <Resources><Resource Language="en-us" /></Resources>
             <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" /></Dependencies>
             <Applications><Application Id="ShakilITAssistant" Executable="ShakilITAssistant.Desktop.exe" EntryPoint="Windows.FullTrustApplication"><uap:VisualElements DisplayName="Shakil IT Assistant" Description="Windows PC assistant" Square44x44Logo="Assets/Logo44.png" Square150x150Logo="Assets/Logo150.png" BackgroundColor="#142D50" /></Application></Applications>
@@ -74,7 +60,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - uses: actions/upload-artifact@v4
-        if: ${{ hashFiles('ShakilITAssistant.msix') != '' }}
         with:
           name: ShakilITAssistant-MSIX-unsigned
           path: ShakilITAssistant.msix
