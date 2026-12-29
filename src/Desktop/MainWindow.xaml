@@ -1,1 +1,116 @@
-<Window x:Class="ShakilITAssistant.Desktop.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Shakil IT Assistant" Height="620" Width="900" Background="#101827" Foreground="White"><Grid Margin="24"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><StackPanel><TextBlock Text="Shakil IT Assistant" FontSize="30" FontWeight="Bold"/><TextBlock Text="Windows 11 • PC Health &amp; Safety" Foreground="#9CA3AF" Margin="0,6,0,18"/></StackPanel><StackPanel Grid.Row="1"><TextBlock x:Name="StatusText" FontSize="18" Text="সিস্টেম পরীক্ষা করতে Scan চাপুন"/><WrapPanel Margin="0,20,0,0"><Button Content="PC Scan" Padding="18,10" Margin="0,0,10,0" Click="Scan_Click"/><Button Content="Defender Quick Scan" Padding="18,10" Margin="0,0,10,0" Click="Defender_Click"/></WrapPanel><TextBox x:Name="ReportBox" Margin="0,20,0,0" Height="350" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#1F2937" Foreground="White"/></StackPanel></Grid></Window>
+<Window x:Class="ShakilITAssistant.Desktop.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Shakil IT Assistant" Height="760" Width="1180" MinHeight="680" MinWidth="1000"
+ WindowStartupLocation="CenterScreen" Background="#0B1020" Foreground="#F8FAFC"
+ Loaded="Window_Loaded">
+ <Window.Resources>
+  <SolidColorBrush x:Key="Panel" Color="#151D31"/>
+  <SolidColorBrush x:Key="Muted" Color="#91A0B8"/>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="#2563EB"/>
+   <Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="16,11"/>
+   <Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,10,0"/>
+  </Style>
+  <Style TargetType="Border" x:Key="MetricCard">
+   <Setter Property="Background" Value="{StaticResource Panel}"/><Setter Property="CornerRadius" Value="16"/>
+   <Setter Property="Padding" Value="18"/><Setter Property="Margin" Value="0,0,12,12"/>
+  </Style>
+ </Window.Resources>
+ <Grid Margin="22">
+  <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <Border Grid.Column="0" Background="#111A2C" CornerRadius="18" Padding="18" Margin="0,0,18,0">
+   <DockPanel LastChildFill="True">
+    <StackPanel DockPanel.Dock="Top">
+     <Border Width="48" Height="48" CornerRadius="14" Background="#2563EB" HorizontalAlignment="Left">
+      <TextBlock Text="S" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <TextBlock Text="Shakil IT" FontSize="21" FontWeight="Bold" Margin="0,14,0,2"/>
+     <TextBlock Text="AUTONOMOUS PC AGENT" FontSize="9" Foreground="#60A5FA" FontWeight="Bold"/>
+     <Border Height="1" Background="#26334B" Margin="0,22,0,18"/>
+     <TextBlock Text="WORKSPACE" Foreground="#71819C" FontSize="10" FontWeight="Bold" Margin="0,0,0,12"/>
+     <Border Background="#1D3156" CornerRadius="10" Padding="12">
+      <TextBlock Text="◉   Overview" Foreground="White" FontWeight="SemiBold"/>
+     </Border>
+     <TextBlock Text="◎   System Health" Foreground="#A9B6CA" Margin="12,18,0,0"/>
+     <TextBlock Text="⌁   Agent Activity" Foreground="#A9B6CA" Margin="12,18,0,0"/>
+     <TextBlock Text="▤   Reports" Foreground="#A9B6CA" Margin="12,18,0,0"/>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Bottom">
+     <Border Height="1" Background="#26334B" Margin="0,0,0,14"/>
+     <TextBlock Text="PROTECTION STATUS" Foreground="#71819C" FontSize="9" FontWeight="Bold"/>
+     <TextBlock Text="●  Monitoring" Foreground="#34D399" Margin="0,8,0,2" FontWeight="SemiBold"/>
+     <TextBlock Text="Local PC diagnostics" Foreground="#71819C" FontSize="10"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Grid Grid.Column="1">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+   <Grid>
+    <StackPanel>
+     <TextBlock Text="PC Command Center" FontSize="27" FontWeight="Bold"/>
+     <TextBlock Text="আপনার কম্পিউটারের স্বাস্থ্য ও নিরাপত্তা এক জায়গায়" Foreground="{StaticResource Muted}" Margin="0,5,0,0"/>
+    </StackPanel>
+    <Border Background="#132A25" CornerRadius="20" Padding="12,7" HorizontalAlignment="Right" VerticalAlignment="Center">
+     <TextBlock Text="●  LIVE MONITORING" Foreground="#34D399" FontSize="10" FontWeight="Bold"/>
+    </Border>
+   </Grid>
+   <Border Grid.Row="1" Background="#172B4A" CornerRadius="16" Padding="20" Margin="0,22,0,18">
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <StackPanel VerticalAlignment="Center">
+      <TextBlock Text="YOUR AI ASSISTANT" Foreground="#93C5FD" FontSize="10" FontWeight="Bold"/>
+      <TextBlock Text="Shakil Agent is watching over your PC" FontSize="18" FontWeight="Bold" Margin="0,7,0,4"/>
+      <TextBlock x:Name="StatusText" Text="প্রথম স্বয়ংক্রিয় পরীক্ষা শুরু হচ্ছে..." Foreground="#C7D7EE" FontSize="12"/>
+     </StackPanel>
+     <Button Grid.Column="1" Content="Run Full Scan" VerticalAlignment="Center" Click="Scan_Click"/>
+    </Grid>
+   </Border>
+   <Grid Grid.Row="2">
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <Border Style="{StaticResource MetricCard}">
+     <StackPanel><TextBlock Text="STORAGE • C:" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="Bold"/>
+      <TextBlock x:Name="StorageValue" Text="Checking..." FontSize="24" FontWeight="Bold" Margin="0,10,0,3"/>
+      <TextBlock x:Name="StorageDetail" Text="Available disk space" Foreground="{StaticResource Muted}" FontSize="11"/>
+     </StackPanel>
+    </Border>
+    <Border Grid.Column="1" Style="{StaticResource MetricCard}">
+     <StackPanel><TextBlock Text="MEMORY" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="Bold"/>
+      <TextBlock x:Name="MemoryValue" Text="Checking..." FontSize="24" FontWeight="Bold" Margin="0,10,0,3"/>
+      <TextBlock Text="Physical memory capacity" Foreground="{StaticResource Muted}" FontSize="11"/>
+     </StackPanel>
+    </Border>
+    <Border Grid.Column="2" Style="{StaticResource MetricCard}">
+     <StackPanel><TextBlock Text="NETWORK" Foreground="{StaticResource Muted}" FontSize="10" FontWeight="Bold"/>
+      <TextBlock x:Name="NetworkValue" Text="Checking..." FontSize="24" FontWeight="Bold" Margin="0,10,0,3"/>
+      <TextBlock x:Name="NetworkDetail" Text="Connectivity status" Foreground="{StaticResource Muted}" FontSize="11"/>
+     </StackPanel>
+    </Border>
+   </Grid>
+   <Grid Grid.Row="3" Margin="0,4,0,0">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <Border Background="{StaticResource Panel}" CornerRadius="16" Padding="18" Margin="0,0,12,0">
+     <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="Agent Activity &amp; Diagnostics" FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
+      <TextBox x:Name="ReportBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+       Background="Transparent" BorderThickness="0" Foreground="#C7D2E3" FontFamily="Consolas" FontSize="12"/>
+     </DockPanel>
+    </Border>
+    <Border Grid.Column="1" Background="{StaticResource Panel}" CornerRadius="16" Padding="18">
+     <StackPanel>
+      <TextBlock Text="Security &amp; Actions" FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
+      <TextBlock Text="Microsoft Defender" Foreground="White" FontWeight="SemiBold"/>
+      <TextBlock Text="Start a Windows Defender quick scan." Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,12"/>
+      <Button Content="Start Defender Quick Scan" Click="Defender_Click" HorizontalAlignment="Left"/>
+      <Border Height="1" Background="#26334B" Margin="0,18,0,14"/>
+      <TextBlock Text="AUTOMATIC CHECKS" Foreground="#71819C" FontSize="10" FontWeight="Bold"/>
+      <TextBlock Text="• Disk space and network availability" Foreground="#B8C5D8" FontSize="11" Margin="0,10,0,4"/>
+      <TextBlock Text="• Repeats every 5 minutes while app is open" Foreground="#B8C5D8" FontSize="11" TextWrapping="Wrap"/>
+      <TextBlock Text="Note: automatic repair and AI cloud actions are not enabled in this build." Foreground="#FBBF24" FontSize="10" TextWrapping="Wrap" Margin="0,18,0,0"/>
+     </StackPanel>
+    </Border>
+   </Grid>
+  </Grid>
+ </Grid>
+</Window>
