@@ -1,0 +1,28 @@
+name: Build Shakil IT Assistant (Windows x64)
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build Desktop
+        run: dotnet publish src/Desktop/ShakilITAssistant.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/Desktop
+      - name: Build Agent
+        run: dotnet publish src/Agent/ShakilITAssistant.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/Agent
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath ShakilITAssistant-Windows-x64.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShakilITAssistant-Windows-x64
+          path: ShakilITAssistant-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
