@@ -107,7 +107,7 @@
       <TextBlock Text="AUTOMATIC CHECKS" Foreground="#71819C" FontSize="10" FontWeight="Bold"/>
       <TextBlock Text="• Disk space and network availability" Foreground="#B8C5D8" FontSize="11" Margin="0,10,0,4"/>
       <TextBlock Text="• Repeats every 5 minutes while app is open" Foreground="#B8C5D8" FontSize="11" TextWrapping="Wrap"/>
-      <TextBlock Text="Note: automatic repair and AI cloud actions are not enabled in this build." Foreground="#FBBF24" FontSize="10" TextWrapping="Wrap" Margin="0,18,0,0"/>
+      <TextBlock Text="Background agent: checks disk and DNS; can safely flush the local DNS cache if name resolution fails. Service installation and broader AI repair are still pending." Foreground="#FBBF24" FontSize="10" TextWrapping="Wrap" Margin="0,18,0,0"/>
      </StackPanel>
     </Border>
    </Grid>
