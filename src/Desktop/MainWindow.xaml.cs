@@ -88,6 +88,12 @@ public partial class MainWindow : Window
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GlobalMemoryStatusEx([In, Out] MEMORYSTATUSEX lpBuffer);
 
+    private void ApiSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new ApiSettingsWindow { Owner = this };
+        window.ShowDialog();
+    }
+
     private void Defender_Click(object sender, RoutedEventArgs e)
     {
         if (MessageBox.Show("Microsoft Defender Quick Scan চালাবেন?", "অনুমতি প্রয়োজন",
