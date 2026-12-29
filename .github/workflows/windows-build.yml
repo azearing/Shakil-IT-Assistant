@@ -50,6 +50,12 @@ jobs:
           if (-not $makeappx) { throw 'MakeAppx.exe not found on runner' }
           & $makeappx.FullName pack /d $msix /p ShakilITAssistant.msix /o
           if ($LASTEXITCODE -ne 0) { throw 'MakeAppx packaging failed' }
+      - name: Include service setup scripts and guide
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path publish/scripts, publish/docs | Out-Null
+          Copy-Item 'scripts/*.ps1' publish/scripts/ -Force
+          Copy-Item 'docs/AGENT-SETUP-BN.md' publish/docs/ -Force
       - name: Package ZIP
         shell: pwsh
         run: Compress-Archive -Path publish/* -DestinationPath ShakilITAssistant-Windows-x64.zip -Force
