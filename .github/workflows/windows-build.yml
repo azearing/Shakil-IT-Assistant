@@ -8,6 +8,9 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      MSIX_SIGNING_PFX_BASE64: ${{ secrets.MSIX_SIGNING_PFX_BASE64 }}
+      MSIX_SIGNING_PFX_PASSWORD: ${{ secrets.MSIX_SIGNING_PFX_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -51,11 +54,11 @@ jobs:
           & $makeappx.FullName pack /d $msix /p ShakilITAssistant.msix /o
           if ($LASTEXITCODE -ne 0) { throw 'MakeAppx packaging failed' }
       - name: Sign MSIX when owner certificate secrets are configured
-        if: ${{ secrets.MSIX_SIGNING_PFX_BASE64 != '' && secrets.MSIX_SIGNING_PFX_PASSWORD != '' }}
+        if: ${{ env.MSIX_SIGNING_PFX_BASE64 != '' && env.MSIX_SIGNING_PFX_PASSWORD != '' }}
         shell: pwsh
         env:
-          SIGNING_PFX_BASE64: ${{ secrets.MSIX_SIGNING_PFX_BASE64 }}
-          SIGNING_PFX_PASSWORD: ${{ secrets.MSIX_SIGNING_PFX_PASSWORD }}
+          SIGNING_PFX_BASE64: ${{ env.MSIX_SIGNING_PFX_BASE64 }}
+          SIGNING_PFX_PASSWORD: ${{ env.MSIX_SIGNING_PFX_PASSWORD }}
         run: |
           $ErrorActionPreference = 'Stop'
           $pfxPath = Join-Path $env:RUNNER_TEMP 'shakil-signing.pfx'
@@ -87,7 +90,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'MSIX signing failed. Check certificate and Partner Center publisher match.' }
           Remove-Item $pfxPath -Force
       - name: Keep unsigned package when signing secrets are absent
-        if: ${{ secrets.MSIX_SIGNING_PFX_BASE64 == '' || secrets.MSIX_SIGNING_PFX_PASSWORD == '' }}
+        if: ${{ env.MSIX_SIGNING_PFX_BASE64 == '' || env.MSIX_SIGNING_PFX_PASSWORD == '' }}
         run: Write-Host 'Signing secrets not configured; MSIX remains unsigned.'
       - name: Include service setup scripts and guide
         shell: pwsh
