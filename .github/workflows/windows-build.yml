@@ -49,47 +49,23 @@ jobs:
           </Package>
           "@
           Set-Content -Path "$msix/AppxManifest.xml" -Value $manifest -Encoding UTF8
-          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter MakeAppx.exe -Recurse | Where-Object { $_.FullName -match '\\x64\\MakeAppx.exe$' } | Sort-Object FullName -Descending | Select-Object -First 1
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter MakeAppx.exe -Recurse | Where-Object { $_.FullName -match '\\\\x64\\MakeAppx.exe$' } | Sort-Object FullName -Descending | Select-Object -First 1
           if (-not $makeappx) { throw 'MakeAppx.exe not found on runner' }
           & $makeappx.FullName pack /d $msix /p ShakilITAssistant.msix /o
           if ($LASTEXITCODE -ne 0) { throw 'MakeAppx packaging failed' }
       - name: Sign MSIX when owner certificate secrets are configured
         if: ${{ env.MSIX_SIGNING_PFX_BASE64 != '' && env.MSIX_SIGNING_PFX_PASSWORD != '' }}
         shell: pwsh
-        env:
-          SIGNING_PFX_BASE64: ${{ env.MSIX_SIGNING_PFX_BASE64 }}
-          SIGNING_PFX_PASSWORD: ${{ env.MSIX_SIGNING_PFX_PASSWORD }}
         run: |
           $ErrorActionPreference = 'Stop'
           $pfxPath = Join-Path $env:RUNNER_TEMP 'shakil-signing.pfx'
-          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGNING_PFX_BASE64))
-          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\\Windows Kits\\10\\bin" -Filter signtool.exe -Recurse | Where-Object { $_.FullName -match '\\\\x64\\\\signtool.exe      - name: Include service setup scripts and guide
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path publish/scripts, publish/docs | Out-Null
-          Copy-Item 'scripts/*.ps1' publish/scripts/ -Force
-          Copy-Item 'docs/AGENT-SETUP-BN.md' publish/docs/ -Force
-      - name: Package ZIP
-        shell: pwsh
-        run: Compress-Archive -Path publish/* -DestinationPath ShakilITAssistant-Windows-x64.zip -Force
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ShakilITAssistant-Windows-x64
-          path: ShakilITAssistant-Windows-x64.zip
-          if-no-files-found: error
-          retention-days: 30
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ShakilITAssistant-MSIX-unsigned
-          path: ShakilITAssistant.msix
-          if-no-files-found: error
-          retention-days: 30
- } | Sort-Object FullName -Descending | Select-Object -First 1
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:MSIX_SIGNING_PFX_BASE64))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse | Where-Object { $_.FullName -match '\\\\x64\\signtool.exe$' } | Sort-Object FullName -Descending | Select-Object -First 1
           if (-not $signtool) { throw 'SignTool.exe not found' }
-          & $signtool.FullName sign /fd SHA256 /f $pfxPath /p $env:SIGNING_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 ShakilITAssistant.msix
+          & $signtool.FullName sign /fd SHA256 /f $pfxPath /p $env:MSIX_SIGNING_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 ShakilITAssistant.msix
           if ($LASTEXITCODE -ne 0) { throw 'MSIX signing failed. Check certificate and Partner Center publisher match.' }
           Remove-Item $pfxPath -Force
-      - name: Keep unsigned package when signing secrets are absent
+      - name: Report unsigned package when signing secrets are absent
         if: ${{ env.MSIX_SIGNING_PFX_BASE64 == '' || env.MSIX_SIGNING_PFX_PASSWORD == '' }}
         run: Write-Host 'Signing secrets not configured; MSIX remains unsigned.'
       - name: Include service setup scripts and guide
@@ -109,7 +85,7 @@ jobs:
           retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
-          name: ShakilITAssistant-MSIX-unsigned
+          name: ShakilITAssistant-MSIX
           path: ShakilITAssistant.msix
           if-no-files-found: error
           retention-days: 30
