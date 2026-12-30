@@ -1,36 +1,104 @@
-name: Build Shakil IT Assistant (Windows x64)
+name: Build Shakil Desktop Installer (Windows x64)
+
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
+    paths:
+      - "desktop/**"
+      - "*.py"
+      - "requirements.lock.txt"
+      - ".github/workflows/windows-build.yml"
+
 permissions:
   contents: read
+
+concurrency:
+  group: shakil-windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Test and build Shakil v0.7.0 installer
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          dotnet-version: '8.0.x'
-      - name: Build Desktop
-        run: dotnet publish src/Desktop/ShakilITAssistant.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/Desktop
-      - name: Build Agent
-        run: dotnet publish src/Agent/ShakilITAssistant.Agent.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/Agent
-      - name: Include service setup scripts and guide
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.lock.txt
+
+      - name: Install Python dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.lock.txt
+
+      - name: Run Python tests
+        run: python -m pip install pytest && python -m pytest -q
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/web/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: desktop/web
+        run: npm ci
+
+      - name: Check and test frontend
+        working-directory: desktop/web
+        run: |
+          npm run build
+          npm test
+
+      - name: Build Python API sidecar
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path publish/scripts, publish/docs | Out-Null
-          Copy-Item 'scripts/*.ps1' publish/scripts/ -Force
-          Copy-Item 'docs/AGENT-SETUP-BN.md' publish/docs/ -Force
-          Copy-Item 'README-BN.md' publish/ -Force
-          Copy-Item 'PRIVACY.md' publish/ -Force
-      - name: Package Windows x64 ZIP
-        shell: pwsh
-        run: Compress-Archive -Path publish/* -DestinationPath ShakilITAssistant-Windows-x64.zip -Force
-      - uses: actions/upload-artifact@v4
+          New-Item -ItemType Directory -Force -Path desktop/src-tauri/binaries | Out-Null
+          python -m PyInstaller --noconfirm --clean --onefile --name shakil-api --distpath desktop/src-tauri/binaries --collect-all fastapi --collect-all starlette --collect-all uvicorn --collect-all pydantic --collect-all keyring --hidden-import=uvicorn.logging --hidden-import=uvicorn.loops.auto --hidden-import=uvicorn.protocols.http.auto --hidden-import=uvicorn.protocols.websockets.auto --hidden-import=uvicorn.lifespan.on shakil_api.py
+          if (!(Test-Path "desktop/src-tauri/binaries/shakil-api.exe")) { throw "Python sidecar executable was not created." }
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
-          name: ShakilITAssistant-Windows-x64
-          path: ShakilITAssistant-Windows-x64.zip
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install NSIS
+        shell: pwsh
+        run: choco install nsis --yes --no-progress
+
+      - name: Build NSIS installer
+        working-directory: desktop
+        run: npx --yes @tauri-apps/cli@2.13.1 build --bundles nsis
+
+      - name: Verify installer exists and create checksum
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "desktop/src-tauri/target/release/bundle/nsis" -Filter "*.exe" | Select-Object -First 1
+          if ($null -eq $installer) { throw "Tauri did not produce an NSIS installer." }
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          Copy-Item $installer.FullName "artifacts/Shakil-IT-Assistant-Setup.exe"
+          $hash = (Get-FileHash "artifacts/Shakil-IT-Assistant-Setup.exe" -Algorithm SHA256).Hash.ToLower()
+          Set-Content -Path "artifacts/SHA256SUMS.txt" -Value "$hash  Shakil-IT-Assistant-Setup.exe" -Encoding ascii
+          @(
+            "Product: Shakil - IT Assistant"
+            "Version: 0.7.0"
+            "Target: Windows x64"
+            "Installer: NSIS"
+            "Commit: $env:GITHUB_SHA"
+            "Built by: GitHub Actions"
+          ) | Set-Content -Path "artifacts/build-info.txt" -Encoding utf8
+          Write-Host "Installer SHA-256: $hash"
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shakil-IT-Assistant-Setup
+          path: artifacts/*
           if-no-files-found: error
           retention-days: 30
