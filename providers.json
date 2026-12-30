@@ -1,0 +1,18 @@
+[
+  {
+    "name": "openai-main",
+    "base_url": "https://api.openai.com/v1",
+    "model": "gpt-4o-mini",
+    "api_key_env": "OPENAI_API_KEY",
+    "tier": "premium",
+    "priority": 1
+  },
+  {
+    "name": "groq-free",
+    "base_url": "https://api.groq.com/openai/v1",
+    "model": "llama-3.1-8b-instant",
+    "api_key_env": "GROQ_API_KEY",
+    "tier": "free",
+    "priority": 2
+  }
+]

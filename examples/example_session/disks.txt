@@ -1,0 +1,4 @@
+FriendlyName            MediaType   HealthStatus OperationalStatus
+----------------------- ----------- ------------ -----------------
+Samsung SSD 980 PRO 1TB SSD         Healthy      OK
+Generic USB             Unspecified              OK

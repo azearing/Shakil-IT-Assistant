@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Shakil - IT Assistant",
+  "version": "0.7.0",
+  "identifier": "com.shakil.itassistant",
+  "build": {
+    "frontendDist": "../web/dist"
+  },
+  "app": {
+    "security": {
+      "csp": "default-src 'self'; connect-src http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "binaries/*": "binaries/"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "installer/hooks.nsi",
+        "displayLanguageSelector": false
+      }
+    }
+  }
+}
