@@ -113,15 +113,7 @@ jobs:
           $icon.Dispose()
 
       - name: Install Microsoft WinApp CLI
-        shell: pwsh
-        run: |
-          winget install --id Microsoft.WinAppCLI --exact --source winget --silent --accept-package-agreements --accept-source-agreements
-          $winapp = Get-Command winapp -ErrorAction SilentlyContinue
-          if ($null -eq $winapp) {
-            $candidate = Join-Path $env:LOCALAPPDATA "Microsoft\WinAppCLI\winapp.exe"
-            if (Test-Path $candidate) { $env:GITHUB_PATH | Out-Null; Add-Content $env:GITHUB_PATH (Split-Path $candidate) }
-          }
-          winapp --version
+        uses: microsoft/setup-WinAppCli@v0.3
 
       - name: Create unsigned MSIX for Microsoft Store
         shell: pwsh
