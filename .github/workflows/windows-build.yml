@@ -1,4 +1,4 @@
-name: Build Shakil Desktop Installer (Windows x64)
+name: Build Shakil Desktop and Microsoft Store MSIX (Windows x64)
 
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    name: Test and build Shakil v0.7.0 installer
+    name: Test and build Shakil Windows packages
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -72,33 +72,89 @@ jobs:
         shell: pwsh
         run: choco install nsis --yes --no-progress
 
-      - name: Build NSIS installer
+      - name: Build Tauri application
         working-directory: desktop
         run: npx --yes @tauri-apps/cli@2.13.1 build --bundles nsis
 
-      - name: Verify installer exists and create checksum
+      - name: Prepare traditional installer and MSIX staging folder
         shell: pwsh
         run: |
+          $appExe = "desktop/src-tauri/target/release/shakil-desktop.exe"
+          $sidecar = "desktop/src-tauri/binaries/shakil-api.exe"
+          if (!(Test-Path $appExe)) { throw "Tauri app executable not found: $appExe" }
+          if (!(Test-Path $sidecar)) { throw "Python sidecar not found: $sidecar" }
+
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           $installer = Get-ChildItem "desktop/src-tauri/target/release/bundle/nsis" -Filter "*.exe" | Select-Object -First 1
           if ($null -eq $installer) { throw "Tauri did not produce an NSIS installer." }
-          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           Copy-Item $installer.FullName "artifacts/Shakil-IT-Assistant-Setup.exe"
+
+          $stage = "artifacts/msix-stage"
+          New-Item -ItemType Directory -Force -Path "$stage/binaries", "$stage/Assets" | Out-Null
+          Copy-Item $appExe "$stage/shakil-desktop.exe"
+          Copy-Item $sidecar "$stage/binaries/shakil-api.exe"
+          Copy-Item "desktop/Package.appxmanifest" "$stage/Package.appxmanifest"
+
+          Add-Type -AssemblyName System.Drawing
+          $icon = New-Object System.Drawing.Icon((Resolve-Path "desktop/src-tauri/icons/icon.ico"), 256, 256)
+          $source = $icon.ToBitmap()
+          foreach ($spec in @(@{Name="StoreLogo.png"; Size=50}, @{Name="Square44x44Logo.png"; Size=44}, @{Name="Square150x150Logo.png"; Size=150})) {
+            $bitmap = New-Object System.Drawing.Bitmap($spec.Size, $spec.Size)
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+            $graphics.DrawImage($source, 0, 0, $spec.Size, $spec.Size)
+            $bitmap.Save("$stage/Assets/$($spec.Name)", [System.Drawing.Imaging.ImageFormat]::Png)
+            $graphics.Dispose()
+            $bitmap.Dispose()
+          }
+          $source.Dispose()
+          $icon.Dispose()
+
+      - name: Install Microsoft WinApp CLI
+        shell: pwsh
+        run: |
+          winget install --id Microsoft.WinAppCLI --exact --source winget --silent --accept-package-agreements --accept-source-agreements
+          $winapp = Get-Command winapp -ErrorAction SilentlyContinue
+          if ($null -eq $winapp) {
+            $candidate = Join-Path $env:LOCALAPPDATA "Microsoft\WinAppCLI\winapp.exe"
+            if (Test-Path $candidate) { $env:GITHUB_PATH | Out-Null; Add-Content $env:GITHUB_PATH (Split-Path $candidate) }
+          }
+          winapp --version
+
+      - name: Create unsigned MSIX for Microsoft Store
+        shell: pwsh
+        run: |
+          winapp pack "artifacts/msix-stage" --no-sign --output "artifacts/ShakilITAssistant.msix"
+          if (!(Test-Path "artifacts/ShakilITAssistant.msix")) { throw "MSIX package was not created." }
+          $hash = (Get-FileHash "artifacts/ShakilITAssistant.msix" -Algorithm SHA256).Hash.ToLower()
+          Set-Content -Path "artifacts/MSIX-SHA256SUMS.txt" -Value "$hash  ShakilITAssistant.msix" -Encoding ascii
+
+      - name: Create installer checksum and build information
+        shell: pwsh
+        run: |
           $hash = (Get-FileHash "artifacts/Shakil-IT-Assistant-Setup.exe" -Algorithm SHA256).Hash.ToLower()
           Set-Content -Path "artifacts/SHA256SUMS.txt" -Value "$hash  Shakil-IT-Assistant-Setup.exe" -Encoding ascii
           @(
             "Product: Shakil - IT Assistant"
             "Version: 0.7.0"
             "Target: Windows x64"
-            "Installer: NSIS"
+            "Packages: NSIS installer and unsigned Microsoft Store MSIX"
+            "Store identity: ShakilIT.ShakilITAssistant"
+            "Store ID: 9NMCXDZHW1VF"
             "Commit: $env:GITHUB_SHA"
             "Built by: GitHub Actions"
           ) | Set-Content -Path "artifacts/build-info.txt" -Encoding utf8
-          Write-Host "Installer SHA-256: $hash"
 
-      - name: Upload Windows installer
+      - name: Upload Windows packages
         uses: actions/upload-artifact@v4
         with:
-          name: Shakil-IT-Assistant-Setup
-          path: artifacts/*
+          name: Shakil-IT-Assistant-Windows-Packages
+          path: |
+            artifacts/Shakil-IT-Assistant-Setup.exe
+            artifacts/ShakilITAssistant.msix
+            artifacts/SHA256SUMS.txt
+            artifacts/MSIX-SHA256SUMS.txt
+            artifacts/build-info.txt
           if-no-files-found: error
           retention-days: 30
