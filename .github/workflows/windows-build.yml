@@ -96,7 +96,8 @@ jobs:
           Copy-Item "desktop/Package.appxmanifest" "$stage/Package.appxmanifest"
 
           Add-Type -AssemblyName System.Drawing
-          $icon = New-Object System.Drawing.Icon((Resolve-Path "desktop/src-tauri/icons/icon.ico"), 256, 256)
+          $iconPath = (Resolve-Path "desktop/src-tauri/icons/icon.ico").Path
+          $icon = [System.Drawing.Icon]::new($iconPath)
           $source = $icon.ToBitmap()
           foreach ($spec in @(@{Name="StoreLogo.png"; Size=50}, @{Name="Square44x44Logo.png"; Size=44}, @{Name="Square150x150Logo.png"; Size=150})) {
             $bitmap = New-Object System.Drawing.Bitmap($spec.Size, $spec.Size)
